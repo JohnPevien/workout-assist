@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { X } from "lucide-react";
 
-type Workout = {
+export type Workout = {
   name: string;
   sets: number;
   reps: number;
