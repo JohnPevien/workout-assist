@@ -1,18 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import WorkoutItem from "./WorkoutItem";
+import WorkoutItem, { type Workout } from "./WorkoutItem";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Card, CardContent } from "../../components/ui/card";
-
-type Workout = {
-  name: string;
-  sets: number;
-  reps: number;
-  completedSets: boolean[];
-};
 
 type TrackingModeProps = {
   workouts: Workout[];

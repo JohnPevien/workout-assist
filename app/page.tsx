@@ -3,70 +3,79 @@
 import { useState, useEffect } from "react";
 import PlanningMode from "./components/PlanningMode";
 import TrackingMode from "./components/TrackingMode";
+import type { Workout } from "./components/WorkoutItem";
 
-type Workout = {
-  name: string;
-  sets: number;
-  reps: number;
-  completedSets: boolean[];
-};
+type Mode = "planning" | "tracking";
+
+// Any invalid saved plan or mode discards everything and starts fresh; never repair.
+function loadValidatedSession(): { workouts: Workout[]; mode: Mode } {
+  const fresh: { workouts: Workout[]; mode: Mode } = {
+    workouts: [],
+    mode: "planning",
+  };
+  if (typeof window === "undefined") return fresh;
+  try {
+    const savedWorkouts = localStorage.getItem("workouts");
+    const savedMode = localStorage.getItem("mode");
+    if (savedWorkouts === null || savedMode === null) return fresh;
+    if (savedMode !== "planning" && savedMode !== "tracking") return fresh;
+
+    const parsed: unknown = JSON.parse(savedWorkouts);
+    if (!Array.isArray(parsed)) return fresh;
+
+    const workouts: Workout[] = [];
+    for (const entry of parsed) {
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+        return fresh;
+      }
+      const { name, sets, reps, completedSets } = entry as Record<string, unknown>;
+      if (typeof name !== "string" || name.trim() === "") return fresh;
+      if (typeof sets !== "number" || !Number.isInteger(sets) || sets < 1 || sets > 100) {
+        return fresh;
+      }
+      if (typeof reps !== "number" || !Number.isInteger(reps) || reps < 1 || reps > 100) {
+        return fresh;
+      }
+      if (
+        !Array.isArray(completedSets) ||
+        completedSets.length !== sets ||
+        !completedSets.every((completed) => typeof completed === "boolean")
+      ) {
+        return fresh;
+      }
+      workouts.push({
+        name,
+        sets,
+        reps,
+        completedSets: [...(completedSets as boolean[])],
+      });
+    }
+    return { workouts, mode: savedMode };
+  } catch {
+    return fresh;
+  }
+}
 
 export default function Home() {
   // Load initial state from localStorage or use defaults
-  const [workouts, setWorkouts] = useState<Workout[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const savedWorkouts = localStorage.getItem("workouts");
-      if (!savedWorkouts) return [];
-      const parsed: unknown = JSON.parse(savedWorkouts);
-      if (!Array.isArray(parsed)) {
-        localStorage.setItem("workouts", "[]");
-        return [];
-      }
-      return (parsed as Workout[]).map((w) => {
-        const sets = Number.isFinite(w?.sets)
-          ? Math.min(100, Math.max(1, Math.floor(w.sets)))
-          : 1;
-        const reps = Number.isFinite(w?.reps)
-          ? Math.min(100, Math.max(1, Math.floor(w.reps)))
-          : 1;
-        const completedSets =
-          Array.isArray(w?.completedSets) &&
-          w.completedSets.length === sets
-            ? w.completedSets.map(Boolean)
-            : Array(sets).fill(false);
-        return {
-          name: typeof w?.name === "string" ? w.name : "",
-          sets,
-          reps,
-          completedSets,
-        };
-      });
-    } catch {
-      localStorage.setItem("workouts", "[]");
-      return [];
-    }
-  });
+  const [workouts, setWorkouts] = useState<Workout[]>(
+    () => loadValidatedSession().workouts,
+  );
 
-  const [mode, setMode] = useState<"planning" | "tracking">(() => {
-    if (typeof window === "undefined") return "planning";
-
-    const savedMode = localStorage.getItem("mode");
-    return savedMode === "tracking" ? "tracking" : "planning";
-  });
+  const [mode, setMode] = useState<Mode>(() => loadValidatedSession().mode);
 
   // Save state to localStorage whenever it changes
   useEffect(() => {
-    localStorage.setItem("workouts", JSON.stringify(workouts));
-    localStorage.setItem("mode", mode);
+    try {
+      localStorage.setItem("workouts", JSON.stringify(workouts));
+      localStorage.setItem("mode", mode);
+    } catch {
+      // Blocked or full storage must not break the session; keep it in memory.
+    }
   }, [workouts, mode]);
 
   // Handle adding a new workout
-  const handleAddWorkout = (newWorkout: {
-    name: string;
-    sets: number;
-    reps: number;
-  }) => {
+  const handleAddWorkout = (newWorkout: Omit<Workout, "completedSets">) => {
     const workoutWithSets = {
       ...newWorkout,
       completedSets: Array(newWorkout.sets).fill(false),
@@ -105,7 +114,7 @@ export default function Home() {
           {mode === "planning" ? "Plan your workout routine" : "Track your workout progress"}
         </p>
       </header>
-      
+
       <main className="w-full max-w-md flex-1">
         {mode === "planning" ? (
           <PlanningMode
@@ -122,7 +131,7 @@ export default function Home() {
           />
         )}
       </main>
-      
+
       <footer className="w-full max-w-md mt-6 pt-4 border-t border-gray-200 dark:border-gray-700 text-center text-xs text-gray-500 dark:text-gray-400">
         <p>Workout data is saved locally in your browser</p>
       </footer>

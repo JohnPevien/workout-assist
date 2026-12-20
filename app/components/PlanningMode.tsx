@@ -1,20 +1,13 @@
 "use client";
 
 import AddWorkoutForm from "./AddWorkoutForm";
-import WorkoutItem from "./WorkoutItem";
+import WorkoutItem, { type Workout } from "./WorkoutItem";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 
-type Workout = {
-  name: string;
-  sets: number;
-  reps: number;
-  completedSets: boolean[];
-};
-
 type PlanningModeProps = {
   workouts: Workout[];
-  onAddWorkout: (workout: { name: string; sets: number; reps: number }) => void;
+  onAddWorkout: (workout: Omit<Workout, "completedSets">) => void;
   onRemoveWorkout: (index: number) => void;
   onStartSession: () => void;
 };

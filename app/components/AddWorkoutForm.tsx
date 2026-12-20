@@ -5,63 +5,92 @@ import { Input } from "../../components/ui/input";
 import { Button } from "../../components/ui/button";
 import { Label } from "../../components/ui/label";
 import { Card, CardContent } from "../../components/ui/card";
-
-type WorkoutFormData = {
-  name: string;
-  sets: number;
-  reps: number;
-};
+import type { Workout } from "./WorkoutItem";
 
 type AddWorkoutFormProps = {
-  onAddWorkout: (workout: WorkoutFormData) => void;
+  onAddWorkout: (workout: Omit<Workout, "completedSets">) => void;
 };
 
-export default function AddWorkoutForm({ onAddWorkout }: AddWorkoutFormProps) {
-  const [formData, setFormData] = useState<WorkoutFormData>({
-    name: "",
-    sets: 3,
-    reps: 12,
-  });
+type FormErrors = {
+  name?: string;
+  sets?: string;
+  reps?: string;
+};
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData({
-      ...formData,
-      [name]: name === "name" ? value : parseInt(value) || 0,
-    });
-  };
+// Keep the raw text so values like "2.5" can be rejected instead of parsed away.
+function parseCount(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  const value = Number(trimmed);
+  if (!Number.isInteger(value) || value < 1 || value > 100) return null;
+  return value;
+}
+
+export default function AddWorkoutForm({ onAddWorkout }: AddWorkoutFormProps) {
+  const [name, setName] = useState("");
+  const [sets, setSets] = useState("3");
+  const [reps, setReps] = useState("12");
+  const [errors, setErrors] = useState<FormErrors>({});
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.name && formData.sets > 0 && formData.reps > 0) {
-      onAddWorkout({
-        name: formData.name,
-        sets: Math.min(100, Math.max(1, Math.floor(formData.sets) || 0)),
-        reps: Math.min(100, Math.max(1, Math.floor(formData.reps) || 0)),
-      });
-      setFormData({ name: "", sets: 3, reps: 12 });
-    }
-  };
+    const trimmedName = name.trim();
+    const parsedSets = parseCount(sets);
+    const parsedReps = parseCount(reps);
 
-  const isValid = formData.name.trim() !== "" && formData.sets > 0 && formData.reps > 0;
+    const nextErrors: FormErrors = {
+      name: trimmedName === "" ? "Enter an exercise name." : undefined,
+      sets:
+        parsedSets === null
+          ? "Sets must be a whole number between 1 and 100."
+          : undefined,
+      reps:
+        parsedReps === null
+          ? "Reps must be a whole number between 1 and 100."
+          : undefined,
+    };
+    if (trimmedName === "" || parsedSets === null || parsedReps === null) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    onAddWorkout({
+      name: trimmedName,
+      sets: parsedSets,
+      reps: parsedReps,
+    });
+    setErrors({});
+    setName("");
+    setSets("3");
+    setReps("12");
+  };
 
   return (
     <Card>
       <CardContent className="pt-6">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="workout-name">Exercise Name</Label>
             <Input
               id="workout-name"
               type="text"
               name="name"
-              value={formData.name}
-              onChange={handleChange}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (errors.name) setErrors({ ...errors, name: undefined });
+              }}
               placeholder="e.g., Push-ups, Squats, etc."
-              required
+              aria-invalid={errors.name ? true : undefined}
+              aria-describedby={errors.name ? "workout-name-error" : undefined}
             />
+            {errors.name && (
+              <p id="workout-name-error" className="text-sm text-red-500">
+                {errors.name}
+              </p>
+            )}
           </div>
-          
+
           <div className="flex gap-4">
             <div className="flex flex-col gap-1.5 w-1/2">
               <Label htmlFor="workout-sets">Sets</Label>
@@ -69,29 +98,49 @@ export default function AddWorkoutForm({ onAddWorkout }: AddWorkoutFormProps) {
                 id="workout-sets"
                 type="number"
                 name="sets"
-                value={formData.sets}
-                onChange={handleChange}
+                value={sets}
+                onChange={(e) => {
+                  setSets(e.target.value);
+                  if (errors.sets) setErrors({ ...errors, sets: undefined });
+                }}
                 min={1}
                 max={100}
+                aria-invalid={errors.sets ? true : undefined}
+                aria-describedby={errors.sets ? "workout-sets-error" : undefined}
               />
+              {errors.sets && (
+                <p id="workout-sets-error" className="text-sm text-red-500">
+                  {errors.sets}
+                </p>
+              )}
             </div>
-            
+
             <div className="flex flex-col gap-1.5 w-1/2">
               <Label htmlFor="workout-reps">Reps</Label>
               <Input
                 id="workout-reps"
                 type="number"
                 name="reps"
-                value={formData.reps}
-                onChange={handleChange}
+                value={reps}
+                onChange={(e) => {
+                  setReps(e.target.value);
+                  if (errors.reps) setErrors({ ...errors, reps: undefined });
+                }}
                 min={1}
                 max={100}
+                aria-invalid={errors.reps ? true : undefined}
+                aria-describedby={errors.reps ? "workout-reps-error" : undefined}
               />
+              {errors.reps && (
+                <p id="workout-reps-error" className="text-sm text-red-500">
+                  {errors.reps}
+                </p>
+              )}
             </div>
           </div>
-          
-          <Button type="submit" className="w-full" disabled={!isValid}>
-            {isValid ? "Add Workout" : "Enter exercise details"}
+
+          <Button type="submit" className="w-full">
+            Add Workout
           </Button>
         </form>
       </CardContent>
